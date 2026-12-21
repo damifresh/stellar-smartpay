@@ -1,0 +1,26 @@
+name: smartpay
+services:
+  # Dev environment for local contract + SDK iteration. Testnet only by default.
+  # To run: docker compose up --build
+
+  testnet-rpc:
+    image: stellar/stellar-rpc:latest   # placeholder: real RPC image in the wild
+    container_name: smartpay-testnet
+    ports:
+      - "8000:8000"
+    environment:
+      - NETWORK=testnet
+
+  sdk:
+    image: node:22
+    working_dir: /app/sdk
+    volumes:
+      - ./sdk:/app/sdk
+      - sdk-node-modules:/app/sdk/node_modules
+    environment:
+      - SMARTPAY_CONTRACT_ID=${SMARTPAY_CONTRACT_ID:-C000000000000000000000000000000000000000000000000000000000000000}
+      - HORIZON_BASE=${HORIZON_BASE:-https://horizon-testnet.stellar.org}
+    command: sh -c "cd /app/sdk && npm install && npm run demo"
+
+volumes:
+  sdk-node-modules:
