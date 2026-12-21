@@ -58,6 +58,10 @@ export interface PayResult {
     amount: string;
     ts: number;
   }>;
+  /** Which account signed this op (human or agent key). */
+  sourceAccount?: string;
+  /** Human or agent role. */
+  signerRole?: "human" | "agent" | "none";
 }
 
 export interface SmartPayClientOptions {

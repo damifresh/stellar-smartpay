@@ -9,7 +9,7 @@
  * it never writes to disk or talks to the network in that mode.
  */
 
-import { SmartPayClient } from "./index";
+import { SmartPayClient } from "./index.js";
 
 const CONTRACT = process.env.SMARTPAY_CONTRACT_ID ?? "";
 const HUMAN = process.env.HUMAN_SECRET ?? "";
