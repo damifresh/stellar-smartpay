@@ -11,10 +11,10 @@ use crate::{Error, SmartPayContract, SmartPayContractClient, SpendingLimits};
 
 fn addrs(e: &Env) -> (Address, Address, Address, Address) {
     (
-        Address::from_str(e, "S0HUMAN0000000000000000000000000000000000000000000000000HUMAN"),
-        Address::from_str(e, "S0AGENT000000000000000000000000000000000000000000000000AGENT"),
-        Address::from_str(e, "S0RECIPT00000000000000000000000000000000000000000000RCTP01"),
-        Address::from_str(e, "S0ASSET000000000000000000000000000000000000000000000000ASSET"),
+        Address::from_str(e, "Caeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaq"),
+        Address::from_str(e, "Caibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaiba"),
+        Address::from_str(e, "Cambqgaydambqgaydambqgaydambqgaydambqgaydambqgaydambq"),
+        Address::from_str(e, "Caqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqca"),
     )
 }
 
