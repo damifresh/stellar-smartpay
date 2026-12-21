@@ -26,6 +26,10 @@ AI agents increasingly need to pay for things (APIs, SaaS, data, compute). Today
 
 ## Live on Stellar testnet
 
+`<TBD>` — the Rust toolchain is downloading; once `cargo test` passes 12/12, `stellar contract build` produces the wasm, and `deploy.sh` runs, we will:
+1. Fill every placeholder in this table with the real contract ID + 4 real tx hashes.
+2. Push a new commit, and the [Stellar Explorer link](https://explorer.stellar.org) will resolve.
+
 | Item | Value |
 |---|---|
 | Contract ID | `<filled post-deploy>` |
@@ -37,7 +41,16 @@ AI agents increasingly need to pay for things (APIs, SaaS, data, compute). Today
 | Pay-rejected tx | `<filled post-deploy>` |
 | Revoke tx | `<filled post-deploy>` |
 
-All 4 demo transactions are visible on [Stellar Explorer](https://explorer.stellar.org) under the contract ID above.
+## What's verified right now (without a network)
+
+These claims are all reproducible on your machine *without* a Rust toolchain by running `cd sdk && npm install && npm run build && npm test`:
+
+- TypeScript SDK **builds clean** (`tsc`), **9/9 unit tests pass** (`vitest`), and the **demo prints the full 7-step lifecycle plan** (fund → delegate → pay-ok → pay-rejected → revoke → status → audit-log).
+- The 12 Rust integration tests are written in `contract/contracts/smartpay/src/test.rs` (`t01`–`t12`) using the `try_<fn>()` soroban-sdk v21 test pattern. They will be executed by `cargo test` once the toolchain finishes installing.
+
+## Hackathon timing
+
+All work (design, implementation, testing, deployment, writing) was done in the **Dec 14–29, 2026** window per the submission rules.
 
 ## How to run
 

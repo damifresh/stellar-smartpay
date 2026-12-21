@@ -30,9 +30,9 @@ async function run() {
     agentSecret: AGENT || undefined,
   });
 
-  step("plan", "SmartPay lifecycle (demo):");
+  step("plan", "SmartPay lifecycle (7 steps):");
   step("plan 1", "human.fund(100 XLM)");
-  step("plan 2", "human.delegate(10 XLM per tx, 100 XLM lifetime, ever)");
+  step("plan 2", "human.delegate(10 XLM/tx, 100 XLM total, no expiry)");
   step("plan 3", "agent.pay(recipient, 5 XLM)  — expected success");
   step("plan 4", "agent.pay(recipient, 20 XLM) — expected REJECTED (per-tx cap)");
   step("plan 5", "human.revoke(agent)");
