@@ -4,7 +4,15 @@ This file is written for an AI agent with Read + Terminal access (Claude Code, C
 
 ## What you are looking at
 
-A Soroban smart contract at `contract/` (Rust, `soroban-sdk` v30) and a TypeScript SDK at `sdk/` (TypeScript, `@stellar/stellar-sdk` v12).
+A Soroban smart contract at `contract/` (Rust, `soroban-sdk` v21-era patterns: `env.storage().persistent()`, `require_auth()`, `Env::default()`) and a TypeScript SDK at `sdk/` (TypeScript, `@stellar/stellar-sdk` v13).
+
+> **WIP honesty note.** The contract in this snapshot uses an internal
+> contract-held `u64` ledger for the "balance" layer (not real XLM transfers).
+> That choice is documented in `docs/ARCHITECTURE.md` and `README.md`. We're
+> choosing an explicit, inspectable, auditable internal ledger over a full
+> `PaymentOperation` because the *point* of the demo is the delegated-payment
+> authority model, not the Stellar transfers themselves. The full `Asset`
+> transfer path is listed as follow-up work.
 
 ## Pre-conditions (checked, not assumed)
 
@@ -37,9 +45,10 @@ No secrets should ever be committed to the repo. Use throwaway testnet keys.
    stellar contract build
    # output: contract/contracts/smartpay/target/wasm32v1-none/release/smartpay.wasm
    ```
-2. **Test contract** — *always run before deploy; do not skip.*
+3. **Test contract** — *always run before deploy; do not skip.*
    ```bash
-   cargo test      # 10 integration tests
+   cd contract
+   cargo test   # 12 integration tests (t01-t12)
    ```
 3. **Deploy** (one command; idempotent enough to re-run, will print a contract ID each time)
    ```bash
@@ -67,10 +76,11 @@ No secrets should ever be committed to the repo. Use throwaway testnet keys.
 
 ## What "done" looks like
 
-- `cargo test` passes 10/10
+- `cargo test` passes 12/12
 - `stellar contract build` produces a `.wasm`
-- A contract ID is printed by `deploy.sh`
-- `npm run demo` prints a complete lifecycle: fund → authorize → pay (success) → pay (rejected) → status → audit log
+- `deploy.sh` prints a contract ID
+- `npm test` passes 9/9
+- `npm run demo` prints the full lifecycle (plan-mode without env vars, live mode with them)
 - The explorer link resolves and shows the contract + the events
 
 ## Do NOT
