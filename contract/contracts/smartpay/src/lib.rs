@@ -273,16 +273,6 @@ impl SmartPayContract {
             }
         };
 
-        load DelegationState
-        let key = DataKey::Deleg(delegator.clone(), agent.clone());
-        let state: Option<DelegationState> = env.storage().persistent().get(&key);
-        let s = match state {
-            Some(s) => s,
-            None => {
-                panic_with_error!(&env, Error::NoDelegation);
-            }
-        };
-
         // Check active
         if !s.active {
             panic_with_error!(&env, Error::DelegationInactive);

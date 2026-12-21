@@ -56,73 +56,129 @@ export class SmartPayClient {
 
   /* ---- Human policy ops ---- */
 
-  async fund(amountInStroops: string): Promise<PayResult> {
+  async fund(
+    amountInStroops: string,
+    depositorAddress?: string,
+  ): Promise<PayResult> {
     const signer = await this.requireSigner(this.human, "human");
+    const depositor = depositorAddress ?? signer.publicKey();
     return this.run(
       signer,
       "fund",
       [
-        assetScVal("native" as const),
-        u128ScVal(amountInStroops),
+        addressScVal(depositor),
+        addressScVal(this.contractId),
+        u64ScVal(amountInStroops),
       ],
       signer.publicKey(),
     );
   }
 
-  allowRecipient(recipient: string): Promise<PayResult> {
-    const signer = this.requireSigner(this.human, "human");
-    return signer.then((k) =>
-      this.run(
-        k,
-        "allow_recipient",
-        [addressScVal(recipient)],
-        k.publicKey(),
-      ),
-    );
-  }
-
-  setLimits(
-    addr: string,
+  delegate(
     perTxLimit: string,
     maxLifetime: string,
-    ttlSeconds: number,
+    anyRecipient = true,
+    expiresAt = 0,
   ): Promise<PayResult> {
     const signer = this.requireSigner(this.human, "human");
+    const agent = this.agent ? this.agent.publicKey() : "";
     return signer.then((k) =>
       this.run(
         k,
-        "set_limits",
+        "delegate",
         [
-          addressScVal(addr),
-          u128ScVal(perTxLimit),
-          u128ScVal(maxLifetime),
-          u64ScVal(String(ttlSeconds)),
+          addressScVal(k.publicKey()),
+          addressScVal(agent),
+          {
+            max_per_tx: perTxLimit,
+            max_total: maxLifetime,
+            any_recipient: anyRecipient,
+            expires_at: expiresAt,
+          },
         ],
         k.publicKey(),
       ),
     );
   }
 
-  revoke(addr: string): Promise<PayResult> {
+  allowRecipient(recipient: string, maxAmount = "99999999999999"): Promise<PayResult> {
     const signer = this.requireSigner(this.human, "human");
+    const agent = this.agent ? this.agent.publicKey() : "";
     return signer.then((k) =>
-      this.run(k, "revoke", [addressScVal(addr)], k.publicKey()),
+      this.run(
+        k,
+        "allow_recipient",
+        [
+          addressScVal(k.publicKey()),
+          addressScVal(agent),
+          addressScVal(recipient),
+          u64ScVal(maxAmount),
+        ],
+        k.publicKey(),
+      ),
+    );
+  }
+
+  setLimits(
+    perTxLimit: string,
+    maxLifetime: string,
+    anyRecipient: boolean,
+    expiresAt: number,
+  ): Promise<PayResult> {
+    const signer = this.requireSigner(this.human, "human");
+    const agent = this.agent ? this.agent.publicKey() : "";
+    return signer.then((k) =>
+      this.run(
+        k,
+        "set_limits",
+        [
+          addressScVal(k.publicKey()),
+          addressScVal(agent),
+          {
+            max_per_tx: perTxLimit,
+            max_total: maxLifetime,
+            any_recipient: anyRecipient,
+            expires_at: expiresAt,
+          },
+        ],
+        k.publicKey(),
+      ),
+    );
+  }
+
+  revoke(): Promise<PayResult> {
+    const signer = this.requireSigner(this.human, "human");
+    const agent = this.agent ? this.agent.publicKey() : "";
+    return signer.then((k) =>
+      this.run(
+        k,
+        "revoke",
+        [addressScVal(k.publicKey()), addressScVal(agent)],
+        k.publicKey(),
+      ),
     );
   }
 
   /* ---- Agent day-2 ops ---- */
 
-  pay(recipient: string, amountInStroops: string): Promise<PayResult> {
-    const signer = this.requireSigner(this.agent, "agent");
-    return signer.then((k) =>
+  pay(recipient: string, amountInStroops: string, delegatorAddress?: string): Promise<PayResult> {
+    const agentP = this.requireSigner(this.agent, "agent");
+    // Distinguished from the SDK's earlier `pay(recipient, amount)` shape. The
+    // contract signature is pay(delegator, agent, recipient, amount, asset);
+    // in the demo we don't know the delegator address up-front, so we pass
+    // `delegator = this.human` when available.
+    const delegator =
+      delegatorAddress ?? (this.human ? this.human.publicKey() : "");
+    return agentP.then((k) =>
       this.run(
         k,
         "pay",
         [
-          assetScVal("native" as const),
+          addressScVal(delegator || k.publicKey()),
           addressScVal(k.publicKey()),
           addressScVal(recipient),
-          u128ScVal(amountInStroops),
+          u64ScVal(amountInStroops),
+          addressScVal(this.contractId),
         ],
         k.publicKey(),
       ),
@@ -278,8 +334,8 @@ function assetScVal(name: string): { t: "asset"; v: string } {
 function u128ScVal(value: string): { t: "u128"; v: string } {
   return { t: "u128", v: value };
 }
-function u64ScVal(value: string): { t: "u64"; v: string } {
-  return { t: "u64", v: value };
+function u64ScVal(value: string | number): { t: "u64"; v: string } {
+  return { t: "u64", v: String(value) };
 }
 function u32ScVal(value: number): { t: "u32"; v: number } {
   return { t: "u32", v: value };
