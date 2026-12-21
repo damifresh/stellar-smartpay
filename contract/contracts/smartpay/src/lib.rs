@@ -273,6 +273,16 @@ impl SmartPayContract {
             }
         };
 
+        load DelegationState
+        let key = DataKey::Deleg(delegator.clone(), agent.clone());
+        let state: Option<DelegationState> = env.storage().persistent().get(&key);
+        let s = match state {
+            Some(s) => s,
+            None => {
+                panic_with_error!(&env, Error::NoDelegation);
+            }
+        };
+
         // Check active
         if !s.active {
             panic_with_error!(&env, Error::DelegationInactive);
@@ -337,9 +347,10 @@ impl SmartPayContract {
             &(recip_bal + amount),
         );
 
-        // Update total_spent
-        s.total_spent += amount;
-        env.storage().persistent().set(&key, &s);
+        // Update total_spent (RELOAD + increment + write back)
+        let mut s2 = s.clone();
+        s2.total_spent += amount;
+        env.storage().persistent().set(&key, &s2);
 
         // Write audit record
         let seq_key = DataKey::Seq(delegator.clone());
