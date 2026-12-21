@@ -13,3 +13,4 @@ Cargo.lock.bak
 
 # demo build intermediates (regenerated on demand)
 demo/build_tmp/
+demo/build_v2/
