@@ -10,3 +10,6 @@ contract/.cargo/
 contract/target/
 contract/contracts/smartpay/target/
 Cargo.lock.bak
+
+# demo build intermediates (regenerated on demand)
+demo/build_tmp/
