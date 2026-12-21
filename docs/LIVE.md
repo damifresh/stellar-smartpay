@@ -1,58 +1,101 @@
 # SmartPay — Live on Stellar testnet
 
-- **Contract ID:** `CDFTMOMRNO6YFLCKCIJYTXBRC6O7MJ2XH7HJVD545QQ4TWJOGFJKBDI5`
-- **Explorer:** https://lab.stellar.org/r/testnet/contract/CDFTMOMRNO6YFLCKCIJYTXBRC6O7MJ2XH7HJVD545QQ4TWJOGFJKBDI5
+- **Contract ID:** `CCMCI4DA2PX2BD6AFY4XQU5NBVM7AWTTWI7NXEO5ES4JGPMXJLW4MI6B`
+- **Explorer:** https://lab.stellar.org/r/testnet/contract/CCMCI4DA2PX2BD6AFY4XQU5NBVM7AWTTWI7NXEO5ES4JGPMXJLW4MI6B
 - **RPC:** https://soroban-testnet.stellar.org
-- **Run timestamp:** 2026-12-21 ~17:35 UTC
+- **Run timestamp:** 2026-12-21 ~18:30 UTC
 - **Human (delegator):** `GAOITYDYEPXBY352XW5YE3QBUS3QTJAMQDPM6S7JASOYLGIVZK6Z4CVE`
 - **Agent:** `GAQX5QUQIZFCG7KBY3CCR5QMSGDOT44KBG22GUOL6JVAAYBEXVMVMLOV`
-- **Asset (internal ledger):** `CDFTMOMRNO6YFLCKCIJYTXBRC6O7MJ2XH7HJVD545QQ4TWJOGFJKBDI5` (contract self-id)
-- **Wasm sha256:** `4d9d528252eb3ff609285adc69b4af8d48e062acdb4b59cd5344cc5423823e59`
+- **Asset (internal ledger):** `CCMCI4DA2PX2BD6AFY4XQU5NBVM7AWTTWI7NXEO5ES4JGPMXJLW4MI6B` (contract self-id)
+- **Wasm sha256:** `2fcb6e27f6c527e2e9c5d9fdd98fbd684f1ab4084aae2b98dda2381214ea65ef`
+- **Wasm path:** `contract/target/wasm32v1-none/release/smartpay.wasm`
 
 ## Evidence
 
 | Step | Tx Hash | Result |
 |---|---|---|
-| Deploy | `15e4cf15b141bd6f400e4cd5197e34f5f9511936403bf3d27e8631c93b342d9c` | ✅ success |
-| Fund (1e9 stroops) | `495cdde1181ea3d871e63bb2cdc1fcfdc5a361b73c2a15b8faf853cd09ea716d` | ✅ success |
-| Delegate (per_tx=100000, total=1000000) | `5a847ba014768701a5deda42ba152499d6a18d279de43ac8e629b47a1dfe2f97` | ✅ success |
-| Allow recipient (agent, cap=1000000) | `9723af9b964da95c830ccbe808b0750ccb79f76c00db9ade3bcf561547d1765d` | ✅ success |
-| Pay (ok, 50000) | `2caa7492744bbb11ac47cde7fd36716dcd9df5f14f56262b6d245fe01b178209` | ✅ success |
-| Pay (rejected, 200000 > per_tx) | `Error(Contract, #4)` — ExceedsPerTxLimit | ✅ correctly rejected |
-| Revoke | `dacf3663efac365eae4222c8c588af5b3c7a321092c64a5191804731991bbd8d` | ✅ success |
-| Pay (post-revoke, 1000) | `Error(Contract, #2)` — DelegationInactive | ✅ correctly rejected |
+| Deploy (install) | `9a1e8d0702ce791dba849a98ed6d4fb6e919e9b1370ec2d5f0062ecea3911a7f` | ✅ success |
+| Deploy (instantiate) | `36b69424476cc953b1ca3cb7e4baeada7487b2b3bf5855e44ebd5efd97012a44` | ✅ success |
+| Fund (1e9 stroops) | `1905e5f9c1ef089b0e3edd202e47d04851fd66d2238657adcdfa955b679dd5cc` | ✅ success |
+| Delegate (per_tx=100000, total=1000000) | `4932788631e9fd07936d8b2b756624ae416a8a2f5b9a5959cd9b878efc716573` | ✅ success |
+| Allow recipient (agent, cap=1000000) | `72f20b8b46e3a2607b34a40bc9af4a4353c44a58e46f469f59dca5be35908d69` | ✅ success |
+| Pay (ok, 50000) | `04546081a4f80b192e5535c56d3794ae68190f3a82454e287e5214aadc9497cf` | ✅ success |
+| Pay (rejected, 200000 > per_tx) | `Error(Contract, #4)` — ExceedsPerTxLimit | ✅ correctly rejected at simulation |
+| Revoke | `005a22891fc183e27955d824c67b747df78cb5834dfb6fa40f585b42f71e6d94` | ✅ success |
+| Pay (post-revoke, 1000) | `Error(Contract, #2)` — DelegationInactive | ✅ correctly rejected at simulation |
 
 ## Read-only snapshot (after revoke)
 
-### delegation_status
-
-```json
-{"active":false,"created_at":1797870917,"limits":{"any_recipient":false,"expires_at":0,"max_per_tx":100000,"max_total":1000000},"total_spent":50000}
-```
-
-### balance_of(human, asset)
-
-```
-999950000  (= 1e9 − 50000, the one successful pay)
-```
-
 ### audit_log(offset=0, limit=10)
 
-```
-[]  (pre-fix build; audit record read path has an off-by-one that is fixed in source)
+```json
+[
+  {
+    "agent":      "GAQX5QUQIZFCG7KBY3CCR5QMSGDOT44KBG22GUOL6JVAAYBEXVMVMLOV",
+    "amount":     50000,
+    "delegator":  "GAOITYDYEPXBY352XW5YE3QBUS3QTJAMQDPM6S7JASOYLGIVZK6Z4CVE",
+    "recipient":  "GAQX5QUQIZFCG7KBY3CCR5QMSGDOT44KBG22GUOL6JVAAYBEXVMVMLOV",
+    "sequence":   1,
+    "timestamp":  1797873517
+  }
+]
 ```
 
-> **Note:** This run used a wasm built from source prior to the `audit_log` off-by-one fix
-> (commit pending). The fix is in `lib.rs` lines 404-415: records are stored at 1-based
-> sequence keys, and the read loop was 0-based. A fresh deploy of the fixed wasm
-> (contract #3) will show the audit record here. All other behavior (fund, delegate,
-> allow, pay-ok, pay-rejected, revoke, pay-post-revoke) is verified correct above.
+**One record, exactly matching the one successful pay.** This is the on-chain
+proof that the `audit_log()` off-by-one fix (commit `60337db`, records are stored
+at 1-based sequence keys and the read loop now starts at 1) is live. The earlier
+builds (contract #1 `CBZE…AK`, contract #2 `CDFT…DI5`) returned `[]` for the same
+call; contract #3 returns the record.
+
+### delegation_status(delegator, agent)
+
+```json
+{"active":false,"created_at":1797873492,"limits":{"any_recipient":false,"expires_at":0,"max_per_tx":100000,"max_total":1000000},"total_spent":50000}
+```
+
+- `active: false` — revoked ✅
+- `total_spent: 50000` — exactly the one successful pay ✅
+
+### balance_of(human, asset=contract-id)
+
+```
+999950000   (= 1e9 − 50000, the one successful pay)
+```
 
 ## Tx explorer links
 
-- Deploy: https://stellar.expert/explorer/testnet/tx/15e4cf15b141bd6f400e4cd5197e34f5f9511936403bf3d27e8631c93b342d9c
-- Fund: https://stellar.expert/explorer/testnet/tx/495cdde1181ea3d871e63bb2cdc1fcfdc5a361b73c2a15b8faf853cd09ea716d
-- Delegate: https://stellar.expert/explorer/testnet/tx/5a847ba014768701a5deda42ba152499d6a18d279de43ac8e629b47a1dfe2f97
-- Allow: https://stellar.expert/explorer/testnet/tx/9723af9b964da95c830ccbe808b0750ccb79f76c00db9ade3bcf561547d1765d
-- Pay ok: https://stellar.expert/explorer/testnet/tx/2caa7492744bbb11ac47cde7fd36716dcd9df5f14f56262b6d245fe01b178209
-- Revoke: https://stellar.expert/explorer/testnet/tx/dacf3663efac365eae4222c8c588af5b3c7a321092c64a5191804731991bbd8d
+- Deploy (install): https://stellar.expert/explorer/testnet/tx/9a1e8d0702ce791dba849a98ed6d4fb6e919e9b1370ec2d5f0062ecea3911a7f
+- Deploy (instantiate): https://stellar.expert/explorer/testnet/tx/36b69424476cc953b1ca3cb7e4baeada7487b2b3bf5855e44ebd5efd97012a44
+- Fund: https://stellar.expert/explorer/testnet/tx/1905e5f9c1ef089b0e3edd202e47d04851fd66d2238657adcdfa955b679dd5cc
+- Delegate: https://stellar.expert/explorer/testnet/tx/4932788631e9fd07936d8b2b756624ae416a8a2f5b9a5959cd9b878efc716573
+- Allow: https://stellar.expert/explorer/testnet/tx/72f20b8b46e3a2607b34a40bc9af4a4353c44a58e46f469f59dca5be35908d69
+- Pay ok: https://stellar.expert/explorer/testnet/tx/04546081a4f80b192e5535c56d3794ae68190f3a82454e287e5214aadc9497cf
+- Revoke: https://stellar.expert/explorer/testnet/tx/005a22891fc183e27955d824c67b747df78cb5834dfb6fa40f585b42f71e6d94
+
+## Reproduce
+
+```bash
+#!/usr/bin/env bash
+# SmartPay — read-only re-verification of the live evidence above.
+# Requires: stellar-cli (v30) and STELLAR_NETWORK_PASSPHRASE env var.
+set -euo pipefail
+export STELLAR_NETWORK_PASSPHRASE="Test SDF Network ; September 2015"
+RPC="https://soroban-testnet.stellar.org"
+CID="CCMCI4DA2PX2BD6AFY4XQU5NBVM7AWTTWI7NXEO5ES4JGPMXJLW4MI6B"
+HUMAN="GAOITYDYEPXBY352XW5YE3QBUS3QTJAMQDPM6S7JASOYLGIVZK6Z4CVE"
+AGENT="GAQX5QUQIZFCG7KBY3CCR5QMSGDOT44KBG22GUOL6JVAAYBEXVMVMLOV"
+# Any funded secret key will do — these calls are read-only views.
+SECRET="$1"   # pass a testnet secret key as $1
+
+stellar contract invoke --contract-id "$CID" --source "$SECRET" -n testnet \
+  --rpc-url "$RPC" --send=no \
+  -- audit_log --delegator "$HUMAN" --agent "$AGENT" --offset 0 --limit 10
+
+stellar contract invoke --contract-id "$CID" --source "$SECRET" -n testnet \
+  --rpc-url "$RPC" --send=no \
+  -- delegation_status --delegator "$HUMAN" --agent "$AGENT"
+
+stellar contract invoke --contract-id "$CID" --source "$SECRET" -n testnet \
+  --rpc-url "$RPC" --send=no \
+  -- balance_of --address "$HUMAN" --asset "$CID"
+```

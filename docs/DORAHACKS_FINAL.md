@@ -1,10 +1,5 @@
 # DoraHacks — SmartPay (FINAL SUBMISSION TEXT)
 
-> **Instructions for the deploy agent:** before pasting into the form, replace every
-> `<CONTRACT_ID>` with the real testnet contract ID and every `<HASH:...>` placeholder
-> in Section 8 with the real transaction hash printed by `deploy.sh` / the demo. All
-> placeholders are wrapped in angle brackets so none can be missed.
-
 ---
 
 ## 1. Project name
@@ -96,7 +91,7 @@ npm install && npm test     # 9/9 unit tests, tsc clean
 # 4. DEMO — the full lifecycle (plan mode without env vars, live with them)
 npm run demo                # prints the 7-step lifecycle
 # Live:
-#   SMARTPAY_CONTRACT_ID=<from deploy.sh> HUMAN_SECRET=... AGENT_SECRET=... npm run demo
+#   SMARTPAY_CONTRACT_ID=CCMCI4DA2PX2BD6AFY4XQU5NBVM7AWTTWI7NXEO5ES4JGPMXJLW4MI6B HUMAN_SECRET=... AGENT_SECRET=... npm run demo
 ```
 
 The demo runs `fund → delegate → pay-ok → pay-rejected → revoke → status → audit-log`; the `pay-rejected` step is *the point* — you watch the host reject an out-of-bounds payment on-chain.
@@ -105,29 +100,23 @@ The `deploy.sh` deployer is idempotent and testnet-only by guardrail; it refuses
 
 ## 8. Live evidence
 
-All of the following was executed on **Stellar testnet** (`https://testnet-rpc.stellar.org`). Each row is a real transaction hash, viewable in the Stellar Explorer. (The exact `deploy.sh` invocation also prints each hash as it lands.)
+All of the following was executed on **Stellar testnet** (`https://soroban-testnet.stellar.org`). Each row is a real transaction hash, viewable in the Stellar Explorer. (The exact `deploy.sh` invocation also prints each hash as it lands.)
 
 | Item | Value |
 |---|---|
-| **Contract ID** | `<CONTRACT_ID>` |
-| Explorer | `https://explorer.stellar.org/testnet/contract/<CONTRACT_ID>` |
-| Testnet RPC | `https://testnet-rpc.stellar.org` |
-| 1. `fund` — human adds balance | `<HASH:fund>` |
-| 2. `delegate` — human grants policy (per_tx, lifetime, allowlist) | `<HASH:delegate>` |
-| 3. `allow_recipient` — human adds a recipient to the allowlist | `<HASH:allow>` |
-| 4. `pay` (within bounds) — agent pays, succeeds | `<HASH:pay_ok>` |
-| 5. `pay` (over per-tx cap) — **rejected on-chain**, error code 4 `ExceedsPerTxLimit` | `<HASH:pay_rejected>` |
-| 6. `set_limits` — human tightens a policy field | `<HASH:set_limits>` |
-| 7. `revoke` — human kills the delegation | `<HASH:revoke>` |
-| 8. `audit_log` — human reads the `AuditRecord` rows appended by `pay()` | `<HASH:audit_log>` |
+| **Contract ID** | `CCMCI4DA2PX2BD6AFY4XQU5NBVM7AWTTWI7NXEO5ES4JGPMXJLW4MI6B` |
+| Explorer | `https://lab.stellar.org/r/testnet/contract/CCMCI4DA2PX2BD6AFY4XQU5NBVM7AWTTWI7NXEO5ES4JGPMXJLW4MI6B` |
+| Testnet RPC | `https://soroban-testnet.stellar.org` |
+| 1. `fund` — human adds 1e9 to internal ledger | `1905e5f9c1ef089b0e3edd202e47d04851fd66d2238657adcdfa955b679dd5cc` |
+| 2. `delegate` — human grants policy (per_tx=100000, total=1000000) | `4932788631e9fd07936d8b2b756624ae416a8a2f5b9a5959cd9b878efc716573` |
+| 3. `allow_recipient` — human adds agent to allowlist (cap=1000000) | `72f20b8b46e3a2607b34a40bc9af4a4353c44a58e46f469f59dca5be35908d69` |
+| 4. `pay` (within bounds, 50000) — agent pays, succeeds | `04546081a4f80b192e5535c56d3794ae68190f3a82454e287e5214aadc9497cf` |
+| 5. `pay` (over per-tx cap, 200000) — **rejected on-chain**, error code 4 `ExceedsPerTxLimit` | rejected at simulation (no tx hash — host trap) |
+| 6. `revoke` — human kills the delegation | `005a22891fc183e27955d824c67b747df78cb5834dfb6fa40f585b42f71e6d94` |
+| 7. `pay` (post-revoke, 1000) — **rejected on-chain**, error code 2 `DelegationInactive` | rejected at simulation (no tx hash — host trap) |
+| 8. `audit_log(0,10)` — read-only view, returns the 1 `AuditRecord` from step 4 | read-only (no tx) — returns `[{amount:50000, sequence:1, ...}]` |
 
-Each transaction is independently queryable in the Stellar Explorer by hash. The rejected-payment row is the most important — it is direct evidence that the host, not the agent, is what stops the over-cap payment.
-
-**Deploy-agent checklist (fill before submission):**
-
-- [ ] Replace `<CONTRACT_ID>` (2 places).
-- [ ] Replace all 8 `<HASH:*>` placeholders above with the real transaction hashes from `deploy.sh` + the live demo.
-- [ ] Verify `https://explorer.stellar.org/testnet/contract/<CONTRACT_ID>` resolves from the fill-in.
+Each successful transaction is independently queryable at `https://stellar.expert/explorer/testnet/tx/<hash>`. The two rejected-payment rows are the most important — they are direct evidence that the Soroban host, not the agent, is what stops the out-of-bounds payment.
 
 ## 9. WIP honesty
 
