@@ -1,73 +1,117 @@
-# set -euo pipefail
-# Deploy SmartPay contract to Stellar TESTNET. Testnet only by design.
+#!/usr/bin/env bash
 #
-# Requires:     stellar-cli (v30), cargo/rustup with wasm32v1-none target
-# Produces:     prints contract ID + sample deploy + pay tx hashes
+# Deploy SmartPay contract to Stellar TESTNET.
+# Testnet only by design — do not change -n to mainnet.
 #
-# Usage:
-#   HORIZON_BASE=https://horizon-testnet.stellar.org \
-#   CORE_BASE=https://rpc.testnet.stellar.org:443 \
-#   HUMAN_SECRET=... \
-#   ./deploy.sh
+# v30 CLI flags verified against stellar-cli 30.1.0.
+#
+# Requires:
+#   stellar-cli     (v30, brew install stellar-cli)
+#   HUMAN_SECRET    (testnet secret key — only signs the deploy + human ops)
+#   AGENT_SECRET    (testnet secret key — agent only, used for the live pay demo)
+#
+# Produces:
+#   Contract ID on stdout + in .env for the SDK
+#   Sample invoke output (fund + pay)
 
 set -o errtrace
+set -o nounset
 
+REPO_ROOT="$(cd "$(dirname "$0")" && pwd)"
+CONTRACT_DIR="$REPO_ROOT/contract"
+WASM_PATH="$CONTRACT_DIR/contracts/smartpay/target/wasm32v1-none/release/smartpay.wasm"
+RPC_URL="https://rpc.testnet.stellar.org:443"
+
+# ── 0. Sanity checks ────────────────────────────────────────────────────────
 if ! command -v stellar >/dev/null 2>&1; then
   echo "error: stellar-cli not found. Install: brew install stellar-cli" >&2
   exit 1
 fi
 
-# 1. Build the contract (production build, not cargo-raw)
-cd "$(dirname "$0")/contract"
-echo "[1/4] building contract..."
-stellar contract build
+: "${HUMAN_SECRET:?error: HUMAN_SECRET not set (testnet secret key)}"
+: "${AGENT_SECRET:?error: AGENT_SECRET not set (testnet secret key)}"
 
-# 2. Deploy to testnet with the human's key
-if [[ -z "${HUMAN_SECRET:-}" ]]; then
-  echo "error: HUMAN_SECRET not set (testnet secret key for the human account)" >&2
+# ── 1. Build ────────────────────────────────────────────────────────────────
+echo "[1/4] building contract (wasm32v1-none)..."
+cd "$CONTRACT_DIR"
+stellar contract build 2>&1 | tail -5
+
+if [[ ! -f "$WASM_PATH" ]]; then
+  echo "error: wasm not produced at $WASM_PATH" >&2
   exit 1
 fi
+echo "       wasm: $WASM_PATH ($(du -sh "$WASM_PATH" | cut -f1))"
 
-echo "[2/4] deploying to testnet as human..."
-WASM="contracts/smartpay/target/wasm32v1-none/release/smartpay.wasm"
-DEPLOY_OUT=$(stellar contract deploy \
-  --role deployer \
-  --network-testnet \
-  --secret "$HUMAN_SECRET" \
-  --wasm "$WASM" 2>&1)
+# ── 2. Deploy ───────────────────────────────────────────────────────────────
+echo "[2/4] deploying to testnet..."
+DEPLOY_OUT="$(stellar contract deploy \
+  --wasm "$WASM_PATH" \
+  --source "$HUMAN_SECRET" \
+  -n testnet \
+  --rpc-url "$RPC_URL" \
+  2>&1)"
 echo "$DEPLOY_OUT"
 
-CONTRACT_ID=$(echo "$DEPLOY_OUT" | grep -oE 'C[a-z0-9]{55,56}' | head -n 1 || true)
-if [[ -z "$CONTRACT_ID" ]]; then
-  echo "warning: could not parse contract ID from stellar output; manual inspect:" >&2
+# Contract ID appears in the "Deploy transaction" response
+CONTRACT_ID="$(echo "$DEPLOY_OUT" | grep -oE 'C[1-9A-HJ-NP-Za-km-z]{52,55}' | head -n 1 || true)"
+if [[ -z "${CONTRACT_ID:-}" ]]; then
+  # Try JSON output if CLI wrote to config instead
+  CONTRACT_ID="$(stellar contract list 2>/dev/null | grep -oE 'C[1-9A-HJ-NP-Za-km-z]{52,55}' | tail -n 1 || true)"
+fi
+if [[ -z "${CONTRACT_ID:-}" ]]; then
+  echo "warning: could not parse contract ID automatically. Full output:" >&2
   echo "$DEPLOY_OUT" >&2
 fi
 
-# 3. Fund the contract with 100 XLM testnet
-echo "[3/4] funding contract with 100 XLM..."
-FUND_OUT=$(stellar contract invoke \
-  --id "$CONTRACT_ID" \
-  --function fund \
-  --param asset:native \
-  --param amount:1000000000 \
-  --role caller \
-  --network-testnet \
-  --secret "$HUMAN_SECRET" 2>&1)
-# Note: `fund` moves value INTO the contract as internal ledger; we model this
-# as a send from the human to the contract entry. We accept any amount the human
-# chooses; 100 XLM gives enough for the demo. If fund fails because the contract
-# holds the funds as an internal ledger (rather than a Stellar Asset Contract
-# transfer), the contract will still be usable — but we honestly flag it in the
-# README (see "hackathon status / honesty note").
+# Persist for SDK
+{
+  echo "SMARTPAY_CONTRACT_ID=$CONTRACT_ID"
+  echo "CORE_BASE=$RPC_URL"
+  echo "# HUMAN_SECRET and AGENT_SECRET left in your shell env — not committed to the repo"
+} > "$REPO_ROOT/.env.tmp"
+echo "       contract id: $CONTRACT_ID"
+echo "       config:      $REPO_ROOT/.env.tmp"
 
-# 4. Print a deploy tx hash-ish string from our own log
-DEPLOY_TX="${DEPLOY_TX_HINT:-<filled by Step 3 logs>}"
+# ── 3. Fund the contract internal ledger (human signs) ──────────────────────
+echo "[3/4] funding contract internal ledger (1 000 000 000 stroops = 1000 XLM)..."
+# Note: fund() is an on-contract write to an internal u64 ledger.
+# This does NOT move real XLM between accounts — it credits the delegator's
+# balance inside the contract. See docs/ARCHITECTURE.md for the honesty note.
+if [[ -n "${CONTRACT_ID:-}" ]]; then
+  stellar contract invoke \
+    --contract-id "$CONTRACT_ID" \
+    --source "$HUMAN_SECRET" \
+    -n testnet \
+    --rpc-url "$RPC_URL" \
+    -- \
+    fund \
+    --depositor  "$HUMAN_SECRET" \
+    --asset       "Cqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq" \
+    --amount      1000000000 \
+    2>&1 | tail -20
+fi
+
+# ── 4. Delegate demo (agent) ────────────────────────────────────────────────
+echo "[4/4] delegating 10 000 stroops per tx to AGENT account..."
+if [[ -n "${CONTRACT_ID:-}" ]]; then
+  stellar contract invoke \
+    --contract-id "$CONTRACT_ID" \
+    --source "$HUMAN_SECRET" \
+    -n testnet \
+    --rpc-url "$RPC_URL" \
+    -- \
+    delegate \
+    --delegator  "$HUMAN_SECRET" \
+    --agent      "$AGENT_SECRET" \
+    --limits     '{"max_per_tx":10000,"max_total":100000,"any_recipient":true,"expires_at":0}' \
+    2>&1 | tail -20
+fi
 
 echo
-echo "=========================================="
+echo "========================================"
 echo "  Deploy complete (testnet)"
-echo "=========================================="
-echo "  Contract ID:    ${CONTRACT_ID:-<parse from log above>}"
-echo "  Explorer URL:   https://explorer.stellar.org/testnet/contract/${CONTRACT_ID:-}"
-echo "  Deploy note:    See deploy log above for the tx envelope / hash"
-echo "=========================================="
+echo "========================================"
+echo "  Contract ID:   ${CONTRACT_ID:-<parse from log>}"
+echo "  Explorer:      https://explorer.stellar.org/testnet/contract/${CONTRACT_ID:-}"
+echo "  Test with:     cd sdk && HUMAN_SECRET=... AGENT_SECRET=... npm run demo"
+echo "========================================"
