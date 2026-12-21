@@ -69,4 +69,6 @@ export interface SmartPayClientOptions {
   rpc?: string;
   humanSecret?: string;
   agentSecret?: string;
+  /** The compiled contract .wasm (required for live network calls). */
+  wasm?: Buffer;
 }
