@@ -60,23 +60,27 @@ Short version:
 
 ```bash
 # Prereqs
-rustup target add wasm32v1-none
-cargo install stellar-cli --version <match-sdk-version>
+bash
+brew install stellar-cli          # v30
+rustup target add wasm32v1-none   # already in toolchain
 
-# Build + test the contract
+# Build + test the contract (12 integration tests)
 cd contract
-cargo test            # 12 tests pass
+cargo test
 stellar contract build
 
-# Deploy to testnet (one command)
-HUMAN_SECRET=<testnet key> ./deploy.sh
-# → prints Contract ID + a few tx hashes
+# Deploy to testnet (one command; prints Contract ID + tx hashes)
+# Requires HUMAN_SECRET + AGENT_SECRET set to throwaway testnet keys
+HUMAN_SECRET=...           ./deploy.sh
+AGENT_SECRET=...           # (also required by deploy.sh)
 
-# SDK
+# SDK (no Rust toolchain needed)
 cd sdk
 npm install
-npm test
-SMARTPAY_CONTRACT_ID=... HUMAN_SECRET=... AGENT_SECRET=... npm run demo
+npm test                   # 9/9 unit tests
+npm run demo               # plan-mode (no env vars) prints full 7-step lifecycle
+# Live mode:
+SMARTPAY_CONTRACT_ID=<from deploy.sh> HUMAN_SECRET=... AGENT_SECRET=... npm run demo
 ```
 
 ## Repo layout
