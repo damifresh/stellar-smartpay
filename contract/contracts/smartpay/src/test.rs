@@ -6,15 +6,15 @@
 // more reliable soroban test pattern (#[should_panic] depends on the exact
 // host error message format).
 
-use soroban_sdk::{vector, Address, Env};
+use soroban_sdk::{Address, Env};
 use crate::{Error, SmartPayContract, SmartPayContractClient, SpendingLimits};
 
 fn addrs(e: &Env) -> (Address, Address, Address, Address) {
     (
-        Address::from_str(e, "Caeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaq"),
-        Address::from_str(e, "Caibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaiba"),
-        Address::from_str(e, "Cambqgaydambqgaydambqgaydambqgaydambqgaydambqgaydambq"),
-        Address::from_str(e, "Caqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqcaibaeaqca"),
+        Address::from_str(e, "CKMA3KMA3KMA3KMA3KMA3KMA3KMA3KMA3KMA3KMA3KMA3KMA3KMA3KMA"),
+        Address::from_str(e, "CQW7EQW7EQW7EQW7EQW7EQW7EQW7EQW7EQW7EQW7EQW7EQW7EQW7EQW7"),
+        Address::from_str(e, "CXT5VXT5VXT5VXT5VXT5VXT5VXT5VXT5VXT5VXT5VXT5VXT5VXT5VXT5"),
+        Address::from_str(e, "CBN8GBN8GBN8GBN8GBN8GBN8GBN8GBN8GBN8GBN8GBN8GBN8GBN8GBN8"),
     )
 }
 

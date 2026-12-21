@@ -27,8 +27,7 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, panic_with_error,
-    symbol_short, Address, Env, Vec,
+    contract, contracterror, contractimpl, contracttype, panic_with_error, Address, Env, Vec,
 };
 
 // ─── Error Codes ─────────────────────────────────────────────────────────────
@@ -402,10 +401,14 @@ impl SmartPayContract {
         let count: u32 = env.storage().persistent().get(&count_key).unwrap_or(0);
 
         let mut records: Vec<AuditRecord> = Vec::new(&env);
-        let end = (offset + limit).min(count);
-        for i in offset..end {
+        // Audit records are stored under 1-based sequence keys (new_seq starts at
+        // 1). `offset` is a 0-based page cursor, so the requested window of record
+        // sequence numbers is (offset+1) ..= min(offset+limit, count).
+        let start = offset + 1;
+        let end = (offset + limit).min(count).max(start);
+        for i in start..=end {
             let audit_key = DataKey::Audit(delegator.clone(), agent.clone(), i);
-            if let Some(rec): Option<AuditRecord> = env.storage().persistent().get(&audit_key) {
+            if let Some(rec) = env.storage().persistent().get(&audit_key) {
                 records.push_back(rec);
             }
         }

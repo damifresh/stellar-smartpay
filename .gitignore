@@ -4,3 +4,9 @@ dist/
 *.log
 .env
 .DS_Store
+.cargo/registry/
+.cargo/bin/
+contract/.cargo/
+contract/target/
+contract/contracts/smartpay/target/
+Cargo.lock.bak

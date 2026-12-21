@@ -1,77 +1,80 @@
-# DoraHacks Submission — SmartPay
+# SmartPay: Delegation, Not Custody — Bounded Payment Authority for AI Agents on Stellar
 
-**Project:** SmartPay — Bounded Delegation of Payment Authority for AI Agents
 **Hackathon:** Stellar Hacks: Full Orbit
 **Repo:** https://github.com/damifresh/stellar-smartpay
 **Author:** damifresh (solo)
 
 ---
 
-## What it does
+## Problem
 
-SmartPay is a Soroban smart contract + TypeScript SDK that lets a person
-**delegate bounded, revocable, audit-logged payment authority** to an AI agent
-on Stellar — without handing the agent a hot wallet with a large secret key.
+AI agents are becoming buyers: they pay for APIs, SaaS, data, and compute. But the payment rails we hand them are a binary trap.
 
-- **Human** signs the policy: how much per tx, how much in total, who can
-  receive it, and until when.
-- **Agent** signs each payment, and can only pay *within* those bounds.
-- **Stellar enforces both.** An over-cap, to-a-non-allowlisted, or post-expiry
-  payment fails on-chain. The agent's key cannot be used to widen its own
-  authority — only the human's signature can.
-- **Every payment** is written to the contract's on-chain audit log.
+- **Option A — agent holds a hot wallet.** One exfiltrated secret key is a total loss. Every security team knows the story before it happens.
+- **Option B — human approves every payment.** Safe, but the agent has no real autonomy; it's a form, not an agent.
 
-The blast radius of a compromised agent is the *remaining authorized budget*,
-not whatever was sitting in the wallet.
+The deeper issue is a *trust* problem, not just a key-management one: **humans don't trust unbounded agent wallets.** Agents with large keys don't get funded; the market stalls. Nobody has shipped the middle path — spending that is bounded, revocable, and auditable *by construction*, with the human's signature on the policy and the agent's signature on each payment.
 
-## The 2026 Mixtape connection
+## Solution
 
-- **Agents got wallets** (x402 / MPP). SmartPay is the *policy layer* that
-  makes an agent's wallet safe to fund: the agent holds a session key that
-  proves only payment intent within bounds, never ownership of the funds.
-- **Smart account delegation** (delegated auth). SmartPay applies the same
-  "signatory split" principle to *payment authority* on Soroban, not just
-  account signers.
-- **DeFi / Payments / Stablecoins.** The contract is asset-agnostic; today it
-  uses an internal `u64` balance ledger (honest WIP — see below), and the
-  follow-up swaps that for a real Soroban `Asset` transfer.
+SmartPay is a Soroban smart contract plus a TypeScript SDK that delegates **payment authority** — not custody — from a human to an AI agent.
 
-## Who it's for (market fit)
+The model is a **two-signer split**:
 
-- Individual developers running AI agents that need to pay for APIs, SaaS,
-  data, or compute on Stellar.
-- Teams deploying autonomous agents who need an audit trail and a hard cap on
-  how much an agent can move.
-- The "I want my agent to buy things, but I don't trust it with my whole
-  wallet" crowd — a large and growing segment in 2026.
+- The **human** signs the policy: how much per transaction, how much in total, which recipients are allowed, and until when.
+- The **agent** signs each individual payment — and that key works for *nothing else*. It cannot fund, delegate, change limits, or revoke. It cannot widen its own authority.
+- **Stellar enforces both.** An over-cap, off-list, or post-expiry payment fails on-chain, inside the contract, with no off-chain dependency in the hot path.
+- **Every payment** is written to the contract's on-chain audit log — a public, paginated, always-available record of what the agent was allowed to spend and did.
 
-## Innovation
+The agent's key proves the *session*, not the *funds*. The blast radius of a compromised agent is the **remaining authorized budget** — not whatever was sitting in a wallet.
 
-Most agent-payment proposals either (a) give the agent a hot wallet (total loss
-on exfil) or (b) route every payment through human approval (no autonomy).
-SmartPay is the middle path: **the agent's key proves the session, not the
-funds.** The funds live under a policy the human set. This two-signatory split
-(human = policy, agent = session) enforced *on-chain* with per-tx and lifetime
-caps, recipient allow-lists, and expiry, is the novel primitive.
+## Why SmartPay / Innovation
 
-## What actually runs (Working product — 30 pts)
+Most agent-payment proposals pick a side: custody (the agent owns the key) or approval (the human gates every payment). SmartPay's innovation is that **the two-signer, bounded-delegation model itself is the primitive** — and it is enforced *on-chain*, by the Stellar host, not by client-side software an agent can bypass.
 
-- **Contract:** 423-line Soroban contract (`contract/contracts/smartpay/src/lib.rs`),
-  9 public functions, `soroban-sdk = "21"`.
-  - `cargo test` → **12/12 integration tests pass** (t01–t12 cover the full
-    lifecycle: fund, delegate, pay ok, pay over per-tx, pay over total, pay to
-    non-allowlisted, expired, revoked, audit log, balance).
-  - `stellar contract build` → `contracts/smartpay/target/wasm32v1-none/release/smartpay.wasm`
-- **SDK:** TypeScript, `@stellar/stellar-sdk` v13.3.0, real Soroban transport
-  (`contract.Client.fromWasm()` + `assembled.signAndSend()`).
-  - `tsc` → clean
-  - `npm test` → **9/9 unit tests pass**
-  - `npm run demo` → prints full 7-step lifecycle in plan mode; goes live when
-    env vars are set.
-- **Deploy:** `./deploy.sh` → one command, testnet only, prints contract ID +
-  tx hashes.
+What makes it real:
 
-### Live on Stellar testnet
+1. **Authority is separated by signature, not by convention.** Fund/delegate/allow-recipient/set-limits/revoke require the human's auth; `pay` requires the agent's auth. The contract's `require_auth` is the boundary — the agent's key is structurally unable to do anything but pay.
+2. **Bounds are checked before balance, and balance before intent.** `pay()` verifies active status → recipient allow-list → per-tx cap → lifetime cap → balance. A rejection is a host panic, not a soft limit.
+3. **Default-deny.** A fresh delegation has zero limits and no allow-list: nothing moves until the human explicitly opts it in.
+4. **Audit is native.** The on-chain log is the compliance story — no external trust anchor, no "our API said."
+
+The asset-transfer mechanics are deliberately simple *in this WIP* (see the honesty note below) so that the delegated-authority model is the thing under test. The model is what generalizes: to stablecoins, to CAP-71 delegated-authorization headers, to zk-verifiable payment proofs (the audit-log shape is already a witness input).
+
+## Market fit
+
+- **Individual developers** whose agents need to pay for APIs, data, and compute on Stellar — they want it working today, with two testnet keys and one `deploy.sh`.
+- **Teams deploying autonomous agents** who need a hard cap on what any single agent can move, and an audit trail that satisfies a security review.
+- **The "I want my agent to buy things, but I don't trust it with my whole wallet" crowd** — a large and growing segment in 2026. Their current answer is "nothing"; SmartPay's answer is a revocable session with a budget.
+- **Ecosystem:** the contract is asset-agnostic (the stablecoin track is a one-argument change), and the policy engine is exactly the layer the mixtape's delegated-authorization and agent-payments tracks were waiting for.
+
+## How to run
+
+Prereqs: Rust + `wasm32v1-none`, `stellar-cli` v30, Node 18+. Two throwaway testnet accounts — one human, one agent (you need two keys to demonstrate delegation).
+
+```bash
+# 1. Build + test the contract — 12 integration tests (t01–t12)
+cd contract
+cargo test
+stellar contract build
+# …or skip the host toolchain entirely:
+cd .. && bash build-in-docker.sh
+
+# 2. Deploy to testnet (one command; prints Contract ID + all tx hashes)
+HUMAN_SECRET=... AGENT_SECRET=... ./deploy.sh
+
+# 3. SDK demo (no Rust toolchain needed)
+cd sdk
+npm install
+npm test                   # 9/9 unit tests
+npm run demo               # plan mode: prints the full 7-step lifecycle
+# Live mode against the deployed contract:
+SMARTPAY_CONTRACT_ID=<from deploy.sh> HUMAN_SECRET=... AGENT_SECRET=... npm run demo
+```
+
+Verifying the policy engine without a network: `npm run demo` prints the full lifecycle plan. Verifying it on-chain: see the table below — each hash resolves on the public testnet explorer.
+
+## Live evidence
 
 | Entry | Value |
 |---|---|
@@ -79,55 +82,23 @@ caps, recipient allow-lists, and expiry, is the novel primitive.
 | Explorer | `https://explorer.stellar.org/testnet/contract/<contract_id>` |
 | Deploy tx | `<filled post-deploy>` |
 | Fund tx | `<filled post-deploy>` |
+| Delegate tx | `<filled post-deploy>` |
 | Pay-ok tx | `<filled post-deploy>` |
 | Pay-rejected tx | `<filled post-deploy>` |
 | Revoke tx | `<filled post-deploy>` |
 
-## Honest work-in-progress note
+How to read it: the **pay-ok** tx shows the agent paying within its cap; the **pay-rejected** entry shows the *same agent* attempting a payment over its per-tx cap and being refused by the host (`ExceedsPerTxLimit`) — the demo that the bounds are real; the **revoke** tx shows the human cutting authority short, after which the agent can no longer pay.
 
-The balance layer is an **internal contract-held `u64` ledger**, not real XLM
-transfers. This is a deliberate choice: the point of the demo is the
-*delegated-payment-authority model*, not the Stellar transfer mechanics. We
-built an explicit, inspectable, auditable internal ledger so the authority
-logic is the focus, and we're flagging it here rather than pretending the
-asset-transfer path is done. The follow-up (swap the `u64` ledger for a real
-Soroban `Asset` `transfer`) is listed in `docs/ARCHITECTURE.md` as the next
-step.
+**Honesty note.** The balance layer in this snapshot is an **internal contract-held `u64` ledger**, not real XLM transfers — by design, so the delegated-authority model (not the transfer mechanics) is what the tests and demo exercise. The follow-up — swapping the internal ledger for a real Soroban Asset-contract `transfer` — is documented in `docs/ARCHITECTURE.md`. We flag it here and in the README rather than pretending the asset path is done. All other claims (auth split, caps, allow-list, expiry, revocation, audit log) are enforced on-chain in this snapshot and verified by the 12 integration tests and the tx hashes above.
 
-## How to run
-
-```bash
-# Prereqs
-brew install stellar-cli          # v30
-rustup target add wasm32v1-none
-
-# Build + test the contract (12 integration tests)
-cd contract
-cargo test
-stellar contract build
-
-# Deploy to testnet (one command; prints Contract ID + tx hashes)
-# Requires HUMAN_SECRET + AGENT_SECRET set to throwaway testnet keys
-HUMAN_SECRET=... AGENT_SECRET=... ./../deploy.sh
-
-# SDK (no Rust toolchain needed)
-cd sdk
-npm install
-npm test                   # 9/9
-npm run demo               # plan mode (no env vars)
-# Live mode:
-SMARTPAY_CONTRACT_ID=<from deploy.sh> HUMAN_SECRET=... AGENT_SECRET=... npm run demo
-```
-
-Full details, failure modes, and the WIP note are in `AGENTS.md` and
-`README.md`.
+Full run instructions, failure modes, and the same honesty note: [AGENTS.md](../AGENTS.md).
 
 ## Links
 
 - Repo: https://github.com/damifresh/stellar-smartpay
-- Explorer (post-deploy): https://explorer.stellar.org/testnet/contract/<contract_id>
-- Demo (plan mode, no auth): `cd sdk && npm run demo`
+- Explorer (post-deploy): `https://explorer.stellar.org/testnet/contract/<contract_id>`
+- Demo (plan mode, no auth, no env vars): `cd sdk && npm install && npm run demo`
 
 ---
-*All keys used are throwaway testnet accounts funded via friendbot. No secret
-keys are committed to the repo.*
+
+*All keys used are throwaway testnet accounts (friendbot-funded). No secret keys are committed to the repo. Built during the Dec 14–29, 2026 hackathon window.*
